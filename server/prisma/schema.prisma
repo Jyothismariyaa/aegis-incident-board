@@ -1,0 +1,180 @@
+// Aegis data model.
+// Every SLA deadline and breach marker is a stored timestamp, so timers survive restarts.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  LEAD
+  RESPONDER
+}
+
+enum Severity {
+  SEV1
+  SEV2
+  SEV3
+  SEV4
+}
+
+enum IncidentStatus {
+  OPEN
+  ACKNOWLEDGED
+  MITIGATING
+  RESOLVED
+}
+
+enum IncidentSource {
+  MANUAL
+  WEBHOOK
+}
+
+enum EventType {
+  CREATED
+  STATUS_CHANGED
+  ASSIGNED
+  SEVERITY_CHANGED
+  FIELD_UPDATED
+  NOTE
+  ATTACHMENT
+  SLA_WARNING
+  SLA_BREACH
+}
+
+enum NotificationType {
+  ASSIGNED
+  SLA_WARNING
+  SLA_BREACH
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(RESPONDER)
+  createdAt     DateTime       @default(now())
+  ownedIncidents Incident[]    @relation("IncidentOwner")
+  createdIncidents Incident[]  @relation("IncidentCreator")
+  events        IncidentEvent[]
+  notifications Notification[]
+}
+
+model Client {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  incidents Incident[]
+}
+
+/// One row per severity: how long the team has to acknowledge and to resolve.
+model SlaPolicy {
+  severity       Severity @id
+  ackMinutes     Int
+  resolveMinutes Int
+  /// Percentage of the allowed time after which a warning is raised (for example 75).
+  warnPercent    Int      @default(75)
+  updatedAt      DateTime @updatedAt
+}
+
+model Incident {
+  id              String         @id @default(cuid())
+  number          Int            @unique @default(autoincrement())
+  title           String
+  description     String         @default("")
+  severity        Severity
+  status          IncidentStatus @default(OPEN)
+  affectedSystems String[]
+  source          IncidentSource @default(MANUAL)
+  /// Alert id from the monitoring tool; stops the same alert creating two incidents.
+  externalId      String?
+
+  clientId    String
+  client      Client  @relation(fields: [clientId], references: [id])
+  ownerId     String?
+  owner       User?   @relation("IncidentOwner", fields: [ownerId], references: [id])
+  createdById String?
+  createdBy   User?   @relation("IncidentCreator", fields: [createdById], references: [id])
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  acknowledgedAt DateTime?
+  resolvedAt     DateTime?
+
+  // SLA deadlines and markers (all stored, never kept only in memory)
+  ackDueAt          DateTime
+  resolveDueAt      DateTime
+  ackWarnedAt       DateTime?
+  resolveWarnedAt   DateTime?
+  ackBreachedAt     DateTime?
+  resolveBreachedAt DateTime?
+
+  // Post-incident report fields, written by the team
+  summary        String @default("")
+  rootCause      String @default("")
+  lessonsLearned String @default("")
+
+  events        IncidentEvent[]
+  notifications Notification[]
+
+  @@unique([clientId, externalId])
+  @@index([status])
+  @@index([severity])
+}
+
+model IncidentEvent {
+  id         String     @id @default(cuid())
+  incidentId String
+  incident   Incident   @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  type       EventType
+  /// Null when the system or a webhook did it.
+  actorId    String?
+  actor      User?      @relation(fields: [actorId], references: [id])
+  /// Details of the change, for example { "from": "OPEN", "to": "ACKNOWLEDGED" }.
+  data       Json       @default("{}")
+  createdAt  DateTime   @default(now())
+  attachment Attachment?
+
+  @@index([incidentId, createdAt])
+}
+
+model Attachment {
+  id           String        @id @default(cuid())
+  eventId      String        @unique
+  event        IncidentEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  storedName   String        @unique
+  createdAt    DateTime      @default(now())
+}
+
+model Notification {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incidentId String
+  incident   Incident         @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  type       NotificationType
+  message    String
+  readAt     DateTime?
+  createdAt  DateTime         @default(now())
+
+  @@index([userId, readAt])
+}
+
+model WebhookToken {
+  id         String    @id @default(cuid())
+  name       String
+  /// SHA-256 hash of the token. The plain token is shown only once, when created.
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+}

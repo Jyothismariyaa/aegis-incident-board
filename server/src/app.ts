@@ -1,0 +1,64 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { logger } from './logger.js';
+import { apiNotFound, errorHandler } from './http/errors.js';
+import { authRouter } from './auth/routes.js';
+import { healthRouter } from './health/routes.js';
+import { incidentsRouter } from './incidents/routes.js';
+import { metaRouter } from './meta/routes.js';
+
+/** Builds the Express app. Kept separate from index.ts so tests can use it without a real port. */
+export function createApp(options: { webDist?: string } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          connectSrc: ["'self'", 'ws:', 'wss:'],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+        },
+      },
+    }),
+  );
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req, res) => {
+        const id = (req.headers['x-request-id'] as string) || randomUUID();
+        res.setHeader('x-request-id', id);
+        return id;
+      },
+      autoLogging: { ignore: (req) => req.url === '/api/health' },
+      customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'),
+    }),
+  );
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+
+  app.use('/api/health', healthRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/meta', metaRouter);
+  app.use('/api/incidents', incidentsRouter);
+  app.use('/api', apiNotFound);
+
+  // In production the server also serves the built React app.
+  if (options.webDist && existsSync(options.webDist)) {
+    app.use(express.static(options.webDist, { index: false, maxAge: '1h' }));
+    app.get(/^\/(?!api|socket\.io).*/, (_req, res) => {
+      res.sendFile(path.join(options.webDist!, 'index.html'));
+    });
+  }
+
+  app.use(errorHandler);
+  return app;
+}

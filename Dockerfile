@@ -19,7 +19,14 @@ ENV NODE_ENV=production \
     PORT=8080 \
     WEB_DIST=/app/web/dist \
     UPLOAD_DIR=/data/uploads
-COPY --from=build /app /app
+# Only what the server needs to run: its production packages, the compiled server and the built web app.
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+COPY web/package.json web/
+COPY server/prisma server/prisma
+RUN npm ci --omit=dev --workspace server --include-workspace-root=false && npm cache clean --force && rm -rf /root/.cache /tmp/*
+COPY --from=build /app/server/dist server/dist
+COPY --from=build /app/web/dist web/dist
 RUN mkdir -p /data/uploads && chown -R node:node /data
 USER node
 EXPOSE 8080

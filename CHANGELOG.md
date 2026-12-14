@@ -13,7 +13,13 @@
 - Dockerfile and a `docker compose --profile app` service that runs the whole app.
 - README and this changelog.
 
+- Tests for assigning, editing, notes, sign-in and sign-out, metrics and notifications (56 tests in total).
+
 ### Changed
+- Signing out now ends the session on the server. A copied cookie stops working and live connections for that session close.
+- The app only tells browsers to force https when it is served over https, so it also works when opened by IP address.
+- Smaller Docker image: only production packages are installed (982 MB to 716 MB).
+- Board cards without an owner show "Unassigned" only, and the board no longer scrolls sideways by a few pixels.
 - The dashboard shows time left or overdue instead of a percentage, shows owner names and "Unassigned", and links every row to its incident.
 - Declaring an incident opens it straight away.
 

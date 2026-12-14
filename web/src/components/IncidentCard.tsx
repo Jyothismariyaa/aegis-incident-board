@@ -87,7 +87,7 @@ export function IncidentCard({ incident, now, warnPercent, flash, busy, onStatus
         <StatusSelect incident={incident} busy={busy} onStatusChange={onStatusChange} />
         <span className="card-owner" title={incident.owner ? `Owner: ${incident.owner.name}` : 'No owner yet'}>
           <span>{incident.owner ? incident.owner.name.split(' ')[0] : 'Unassigned'}</span>
-          <Avatar user={incident.owner} size="sm" />
+          {incident.owner && <Avatar user={incident.owner} size="sm" />}
         </span>
       </div>
     </article>

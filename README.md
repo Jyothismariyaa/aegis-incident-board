@@ -115,7 +115,13 @@ npm test
 npm run typecheck
 ```
 
-The tests cover the SLA rules (deadlines, warnings, breaches, stopped clocks, severity changes) and the webhook (token checks, validation, unknown clients, duplicates).
+The 56 tests cover:
+
+- SLA rules: deadlines, warnings, breaches, stopped clocks, severity changes
+- The webhook: token checks, validation, unknown clients, duplicates
+- Incident changes: who may assign whom, who may change severity, what goes into the timeline
+- Sign-in and sign-out: a copied cookie stops working after sign-out
+- Metrics maths and notification delivery, including when the mail server is down
 
 ## Project layout
 

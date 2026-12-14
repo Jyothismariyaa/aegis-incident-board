@@ -462,7 +462,7 @@ select option { background: var(--panel); color: var(--text); }
 
 /* Columns sit side by side and scroll on their own, so a long column never stretches the page. */
 .board {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(272px, 1fr); gap: 12px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(258px, 1fr); gap: 12px;
   overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity;
 }
 .column {

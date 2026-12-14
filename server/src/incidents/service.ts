@@ -23,11 +23,14 @@ async function warnPercentBySeverity(): Promise<Record<Severity, number>> {
   return map;
 }
 
+/** Human-friendly incident number, for example INC-0042. */
+export const incidentKey = (n: number) => `INC-${String(n).padStart(4, '0')}`;
+
 /** Shape sent to the browser: the stored incident plus its current SLA state. */
 export function toDto(incident: IncidentWithRelations, warnPercent: number, now = new Date()) {
   return {
     ...incident,
-    key: `INC-${String(incident.number).padStart(4, '0')}`,
+    key: incidentKey(incident.number),
     sla: slaStatus(incident, now, warnPercent),
   };
 }

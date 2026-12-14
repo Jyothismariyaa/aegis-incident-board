@@ -6,6 +6,7 @@ import { prisma } from './db.js';
 import { logger } from './logger.js';
 import { createApp } from './app.js';
 import { closeRealtime, initRealtime } from './realtime/io.js';
+import { startSweeper, stopSweeper } from './sla/sweeper.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webDist = process.env.WEB_DIST ?? path.resolve(here, '../../web/dist');
@@ -18,10 +19,12 @@ async function main() {
 
   server.listen(config.PORT, () => {
     logger.info(`Aegis is running on port ${config.PORT} (${config.APP_URL})`);
+    startSweeper(config.SLA_SWEEP_SECONDS);
   });
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Shutting down');
+    stopSweeper();
     await closeRealtime();
     server.close();
     await prisma.$disconnect();

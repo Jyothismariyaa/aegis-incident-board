@@ -63,6 +63,36 @@ export function slaStatus(incident: SlaIncidentLike, now: Date, warnPercent: num
   };
 }
 
+export interface SlaMarkersLike extends SlaIncidentLike {
+  ackWarnedAt: Date | null;
+  resolveWarnedAt: Date | null;
+  ackBreachedAt: Date | null;
+  resolveBreachedAt: Date | null;
+}
+
+export type SlaMarker = 'ackWarnedAt' | 'resolveWarnedAt' | 'ackBreachedAt' | 'resolveBreachedAt';
+
+/**
+ * Markers that should be stored now but are not stored yet.
+ * Warnings only matter while a clock is running. A breach is recorded even if the clock
+ * stopped late (for example acknowledged after the deadline), so reports show it.
+ * The sweeper stores each marker once; running this again after a restart is safe.
+ */
+export function dueMarkers(incident: SlaMarkersLike, now: Date, warnPercent: number): SlaMarker[] {
+  const out: SlaMarker[] = [];
+  const ackStoppedAt = incident.acknowledgedAt ?? incident.resolvedAt;
+  const clocks: Array<[Date, Date | null, SlaMarker, SlaMarker]> = [
+    [incident.ackDueAt, ackStoppedAt, 'ackWarnedAt', 'ackBreachedAt'],
+    [incident.resolveDueAt, incident.resolvedAt, 'resolveWarnedAt', 'resolveBreachedAt'],
+  ];
+  for (const [due, stoppedAt, warnKey, breachKey] of clocks) {
+    const state = clockState(incident.createdAt, due, stoppedAt, now, warnPercent);
+    if (state === 'BREACHED' && !incident[breachKey]) out.push(breachKey);
+    else if (state === 'WARNING' && !incident[warnKey] && !incident[breachKey]) out.push(warnKey);
+  }
+  return out;
+}
+
 /** Milliseconds between two moments, or null if the second has not happened. */
 export function durationMs(from: Date, to: Date | null): number | null {
   return to ? to.getTime() - from.getTime() : null;

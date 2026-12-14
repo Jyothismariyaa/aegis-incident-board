@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useNavigate, useOutletContext } from 'react-router-dom';
 import {
-  ArrowRight, Bell, ChevronDown, Columns3, LayoutDashboard, LogOut, Moon, Radio, Search, Siren, Sun, WifiOff,
+  Activity, AlertOctagon, ArrowRight, BarChart3, Bell, ChevronDown, Columns3, KeyRound, LayoutDashboard, LogOut, Moon,
+  Radio, Search, Siren, Sun, TriangleAlert, UserRound, WifiOff,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { getSocket, useConnectionState, usePresence } from '../lib/socket';
 import { useTheme } from '../lib/theme';
 import { timeAgo, useNow } from '../lib/time';
-import type { Incident, Meta, Viewer } from '../lib/types';
-import { STATUS_LABEL } from '../lib/types';
+import type { AppNotification, Meta, Viewer } from '../lib/types';
 import { Avatar } from './Avatar';
 import { NewIncidentDialog } from './NewIncidentDialog';
 import { Logo } from './Logo';
@@ -24,7 +24,8 @@ export interface ShellContext {
 }
 export const useShell = () => useOutletContext<ShellContext>();
 
-interface Activity { id: string; key: string; text: string; at: string }
+const NOTIF_ICON = { ASSIGNED: UserRound, SLA_WARNING: TriangleAlert, SLA_BREACH: AlertOctagon } as const;
+const NOTIF_LABEL = { ASSIGNED: 'Assigned to you', SLA_WARNING: 'Deadline close', SLA_BREACH: 'Deadline missed' } as const;
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -37,8 +38,8 @@ export function Layout() {
 
   const [declaring, setDeclaring] = useState<Meta | null>(null);
   const [menu, setMenu] = useState<'bell' | 'user' | null>(null);
-  const [activity, setActivity] = useState<Activity[]>([]);
-  const [unseen, setUnseen] = useState(0);
+  const [notes, setNotes] = useState<AppNotification[]>([]);
+  const [unread, setUnread] = useState(0);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -55,19 +56,38 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // A short feed of what changed while this tab was open.
+  // Notifications for the bell: loaded once, then pushed live over the socket.
   useEffect(() => {
     const s = getSocket();
-    const add = (verb: (i: Incident) => string) => (i: Incident) => {
-      setActivity((prev) => [{ id: `${i.id}-${i.updatedAt}`, key: i.key, text: verb(i), at: i.updatedAt }, ...prev].slice(0, 8));
-      setUnseen((n) => n + 1);
+    const load = () =>
+      api.get<{ unread: number; notifications: AppNotification[] }>('/api/notifications')
+        .then((r) => { setNotes(r.notifications); setUnread(r.unread); })
+        .catch(() => { /* the bell simply stays as it was; the page itself shows connection problems */ });
+    const onNotification = (n: AppNotification) => {
+      setNotes((prev) => [n, ...prev.filter((p) => p.id !== n.id)].slice(0, 30));
+      setUnread((u) => u + 1);
     };
-    const onCreated = add((i) => `${i.severity} declared · ${i.title}`);
-    const onUpdated = add((i) => `Moved to ${STATUS_LABEL[i.status]} · ${i.title}`);
-    s.on('incident:created', onCreated);
-    s.on('incident:updated', onUpdated);
-    return () => { s.off('incident:created', onCreated); s.off('incident:updated', onUpdated); };
+    void load();
+    s.on('notification', onNotification);
+    s.io.on('reconnect', load);
+    return () => { s.off('notification', onNotification); s.io.off('reconnect', load); };
   }, []);
+
+  async function openNotification(n: AppNotification) {
+    setMenu(null);
+    if (!n.readAt) {
+      setNotes((prev) => prev.map((p) => (p.id === n.id ? { ...p, readAt: new Date().toISOString() } : p)));
+      setUnread((u) => Math.max(0, u - 1));
+      void api.post(`/api/notifications/${n.id}/read`).catch(() => undefined);
+    }
+    navigate(`/incidents/${n.incidentId}`);
+  }
+
+  async function markAllRead() {
+    setNotes((prev) => prev.map((p) => ({ ...p, readAt: p.readAt ?? new Date().toISOString() })));
+    setUnread(0);
+    await api.post('/api/notifications/read-all').catch(() => undefined);
+  }
 
   async function declare() {
     setDeclaring(await api.get<Meta>('/api/meta'));
@@ -86,6 +106,9 @@ export function Layout() {
         <nav className="side-nav" aria-label="Main">
           <NavLink to="/" end><LayoutDashboard /> <span>Dashboard</span></NavLink>
           <NavLink to="/board"><Columns3 /> <span>Incident board</span></NavLink>
+          <NavLink to="/metrics"><BarChart3 /> <span>Metrics</span></NavLink>
+          <NavLink to="/status"><Activity /> <span>System status</span></NavLink>
+          {user?.role === 'ADMIN' && <NavLink to="/settings/webhooks"><KeyRound /> <span>Webhook tokens</span></NavLink>}
         </nav>
 
         <div className="live-card">
@@ -118,22 +141,34 @@ export function Layout() {
             </button>
 
             <div className="menu-wrap">
-              <button className="round-btn" aria-label="Live activity" aria-expanded={menu === 'bell'}
-                onClick={() => { setMenu(menu === 'bell' ? null : 'bell'); setUnseen(0); }}>
+              <button className="round-btn" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-expanded={menu === 'bell'}
+                title="Notifications" onClick={() => setMenu(menu === 'bell' ? null : 'bell')}>
                 <Bell />
-                {unseen > 0 && <span className="bell-dot" />}
+                {unread > 0 && <span className="bell-count">{unread > 9 ? '9+' : unread}</span>}
               </button>
               {menu === 'bell' && (
-                <div className="menu menu-wide" role="dialog" aria-label="Live activity">
-                  <div className="menu-title">Live activity</div>
-                  {activity.length === 0 && <p className="menu-empty">Nothing has changed since you opened this page.</p>}
-                  {activity.map((a) => (
-                    <button key={a.id} className="menu-item" onClick={() => { setMenu(null); navigate(`/board?q=${a.key}`); }}>
-                      <span className="menu-key">{a.key}</span>
-                      <span className="menu-text">{a.text}</span>
-                      <span className="menu-time">{timeAgo(a.at, now)}</span>
-                    </button>
-                  ))}
+                <div className="menu menu-wide" role="dialog" aria-label="Notifications">
+                  <div className="menu-head">
+                    <span className="menu-title">Notifications</span>
+                    {unread > 0 && <button className="link-btn" onClick={() => void markAllRead()}>Mark all as read</button>}
+                  </div>
+                  {notes.length === 0 && (
+                    <p className="menu-empty">Nothing yet. You are notified here and by email when an incident is assigned to you or a deadline you own is close or missed.</p>
+                  )}
+                  <div className="notif-list">
+                    {notes.map((n) => {
+                      const Icon = NOTIF_ICON[n.type];
+                      return (
+                        <button key={n.id} className={`notif${n.readAt ? '' : ' unread'}`} onClick={() => void openNotification(n)}>
+                          <span className={`notif-icon notif-${n.type}`}><Icon /></span>
+                          <span className="notif-body">
+                            <span className="notif-text">{n.message}</span>
+                            <span className="notif-time">{NOTIF_LABEL[n.type]} · {timeAgo(n.createdAt, now)}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -184,7 +219,7 @@ export function Layout() {
         <NewIncidentDialog
           meta={declaring}
           onClose={() => setDeclaring(null)}
-          onCreated={() => setDeclaring(null)}
+          onCreated={(incident) => { setDeclaring(null); navigate(`/incidents/${incident.id}`); }}
         />
       )}
     </div>

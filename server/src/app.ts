@@ -12,6 +12,9 @@ import { healthRouter } from './health/routes.js';
 import { incidentsRouter } from './incidents/routes.js';
 import { metaRouter } from './meta/routes.js';
 import { webhooksRouter } from './webhooks/routes.js';
+import { attachmentsRouter } from './incidents/attachments.js';
+import { notificationsRouter } from './notifications/routes.js';
+import { metricsRouter } from './metrics/routes.js';
 
 /** Builds the Express app. Kept separate from index.ts so tests can use it without a real port. */
 export function createApp(options: { webDist?: string } = {}) {
@@ -51,6 +54,9 @@ export function createApp(options: { webDist?: string } = {}) {
   app.use('/api/meta', metaRouter);
   app.use('/api/incidents', incidentsRouter);
   app.use('/api/webhooks', webhooksRouter);
+  app.use('/api/attachments', attachmentsRouter);
+  app.use('/api/notifications', notificationsRouter);
+  app.use('/api/metrics', metricsRouter);
   app.use('/api', apiNotFound);
 
   // In production the server also serves the built React app.

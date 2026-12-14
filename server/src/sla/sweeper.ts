@@ -1,7 +1,7 @@
-import type { NotificationType, Prisma, Severity } from '@prisma/client';
+import type { Prisma, Severity } from '@prisma/client';
 import { prisma } from '../db.js';
 import { logger } from '../logger.js';
-import { emitTo } from '../realtime/io.js';
+import { notify } from '../notifications/service.js';
 import { broadcastIncident, getIncident, incidentKey } from '../incidents/service.js';
 import { dueMarkers, type SlaMarker } from './sla.js';
 
@@ -62,7 +62,7 @@ export async function sweepOnce(now = new Date()): Promise<number> {
 
     const key = incidentKey(incident.number);
     const recipients = incident.ownerId ? [incident.ownerId] : leads.map((l) => l.id);
-    const created: { userId: string; id: string; message: string; type: NotificationType }[] = [];
+    const toNotify: { kind: 'SLA_WARNING' | 'SLA_BREACH'; message: string }[] = [];
     let changed = false;
 
     for (const marker of markers) {
@@ -81,19 +81,14 @@ export async function sweepOnce(now = new Date()): Promise<number> {
         await tx.incidentEvent.create({
           data: { incidentId: incident.id, type: kind, createdAt: at, data: { clock, dueAt: due.toISOString() } },
         });
-        // Only notify about clocks that are still running; a late resolve needs no alarm.
-        const running = clock === 'ack' ? !incident.acknowledgedAt && !incident.resolvedAt : !incident.resolvedAt;
-        if (running) {
-          for (const userId of recipients) {
-            const n = await tx.notification.create({ data: { userId, incidentId: incident.id, type: kind, message } });
-            created.push({ userId, id: n.id, message, type: kind });
-          }
-        }
         return true;
       });
 
       if (wrote) {
         changed = true;
+        // Only alert people about clocks that are still running; a late resolve needs no alarm.
+        const running = clock === 'ack' ? !incident.acknowledgedAt && !incident.resolvedAt : !incident.resolvedAt;
+        if (running) toNotify.push({ kind, message });
         stored++;
         logger.info({ incidentId: incident.id, key, marker }, kind === 'SLA_BREACH' ? 'SLA breached' : 'SLA warning raised');
       }
@@ -101,8 +96,8 @@ export async function sweepOnce(now = new Date()): Promise<number> {
 
     if (changed) {
       broadcastIncident('incident:updated', await getIncident(incident.id));
-      for (const n of created) {
-        emitTo(`user:${n.userId}`, 'notification', { id: n.id, type: n.type, message: n.message, incidentId: incident.id, key, createdAt: now.toISOString() });
+      for (const n of toNotify) {
+        await notify({ userIds: recipients, incident: { id: incident.id, key, title: incident.title }, type: n.kind, message: n.message });
       }
     }
   }
@@ -110,6 +105,8 @@ export async function sweepOnce(now = new Date()): Promise<number> {
 }
 
 let timer: NodeJS.Timeout | null = null;
+/** When the last pass finished, for the status page. */
+export const sweeperStatus = { lastRunAt: null as Date | null, lastError: null as string | null, intervalSeconds: 0 };
 let running = false;
 
 /** Starts the sweeper. The first pass runs at once, so markers missed while the server was down are stored on startup. */
@@ -119,12 +116,16 @@ export function startSweeper(intervalSeconds: number) {
     running = true;
     try {
       await sweepOnce();
+      sweeperStatus.lastRunAt = new Date();
+      sweeperStatus.lastError = null;
     } catch (err) {
+      sweeperStatus.lastError = err instanceof Error ? err.message : String(err);
       logger.error({ err }, 'SLA sweep failed; it will retry on the next pass');
     } finally {
       running = false;
     }
   };
+  sweeperStatus.intervalSeconds = intervalSeconds;
   void tick();
   timer = setInterval(() => void tick(), intervalSeconds * 1000);
   logger.info({ intervalSeconds }, 'SLA sweeper started');

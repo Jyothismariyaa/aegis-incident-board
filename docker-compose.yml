@@ -25,5 +25,31 @@ services:
       - "8025:8025"   # web inbox
       - "1025:1025"   # SMTP
 
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-incidentboard}:${POSTGRES_PASSWORD:-incidentboard}@db:5432/${POSTGRES_DB:-incidentboard}
+      SESSION_SECRET: ${SESSION_SECRET:-change-me-to-a-long-random-string}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      MAIL_FROM: ${MAIL_FROM:-Aegis <alerts@aegis.local>}
+      SEED_WEBHOOK_TOKEN: ${SEED_WEBHOOK_TOKEN:-demo-webhook-token-change-me}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - uploads:/data/uploads
+    # Only started with: docker compose --profile app up -d --build
+    profiles: ["app"]
+
 volumes:
   db-data:
+  uploads:

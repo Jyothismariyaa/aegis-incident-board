@@ -1,0 +1,34 @@
+# Changelog
+
+## 0.3.0: incident workspace, reports and metrics
+
+### Added
+- Incident page with editable details, owner, status and severity, affected systems, notes, file evidence and a live timeline.
+- Post-incident review fields (summary, root cause, lessons learned) and a printable report.
+- Notifications: the bell shows assignments, SLA warnings and breaches. The same alerts go out by email.
+- Metrics page: mean time to acknowledge and resolve, SLA compliance by severity and client.
+- System status page and a richer `GET /api/health`.
+- Admin screen to create and revoke webhook tokens.
+- Calendar legend, and clicking a day lists its incidents. Board colour legend.
+- Dockerfile and a `docker compose --profile app` service that runs the whole app.
+- README and this changelog.
+
+### Changed
+- The dashboard shows time left or overdue instead of a percentage, shows owner names and "Unassigned", and links every row to its incident.
+- Declaring an incident opens it straight away.
+
+## 0.2.0: SLA checker and alert intake
+
+### Added
+- Background SLA checker. It records each warning and breach once, survives restarts and catches up on start.
+- Webhook for monitoring alerts with hashed tokens, severity aliases, client matching and duplicate protection.
+- `npm run alerts:fire` sample alert script.
+- Tests for SLA rules and the webhook.
+
+## 0.1.0: first working board
+
+### Added
+- Project setup: Express, Socket.IO, Prisma and PostgreSQL, React with Vite.
+- Sign-in with Admin, Team lead and Responder roles.
+- Real-time board, dashboard, declare-incident dialog and SLA countdowns.
+- Demo data.

@@ -28,9 +28,40 @@ export interface Incident {
   resolvedAt: string | null;
   ackDueAt: string;
   resolveDueAt: string;
+  ackWarnedAt: string | null;
+  resolveWarnedAt: string | null;
   ackBreachedAt: string | null;
   resolveBreachedAt: string | null;
+  externalId: string | null;
+  createdById: string | null;
+  summary: string;
+  rootCause: string;
+  lessonsLearned: string;
   sla: { ack: SlaState; resolve: SlaState };
+}
+
+export type EventType =
+  | 'CREATED' | 'STATUS_CHANGED' | 'ASSIGNED' | 'SEVERITY_CHANGED' | 'FIELD_UPDATED'
+  | 'NOTE' | 'ATTACHMENT' | 'SLA_WARNING' | 'SLA_BREACH';
+
+export interface IncidentEvent {
+  id: string;
+  type: EventType;
+  createdAt: string;
+  actor: { id: string; name: string } | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: Record<string, any>;
+  attachment: { id: string; originalName: string; mimeType: string; sizeBytes: number } | null;
+}
+
+export interface AppNotification {
+  id: string;
+  type: 'ASSIGNED' | 'SLA_WARNING' | 'SLA_BREACH';
+  message: string;
+  incidentId: string;
+  key: string;
+  readAt: string | null;
+  createdAt: string;
 }
 
 export interface Meta {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertOctagon, CheckCircle2, CircleDot, Eye, Inbox, Search, Wrench, X, type LucideIcon } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, CircleDot, Eye, Inbox, Radio, Search, Wrench, X, type LucideIcon } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useIncidentData } from '../lib/incidents';
@@ -158,6 +158,14 @@ export function BoardPage() {
         {filtersOn && (
           <button className="btn btn-sm btn-ghost" onClick={() => setParams({}, { replace: true })}><X /> Clear</button>
         )}
+      </div>
+
+      <div className="board-legend" aria-label="What the colours mean">
+        <span>Click a card to open it.</span>
+        <span><i className="lg lg-ok" /> On time</span>
+        <span><i className="lg lg-warn" /> Deadline close</span>
+        <span><i className="lg lg-bad" /> Deadline missed</span>
+        <span><Radio className="lg-icon" /> Came from a monitoring alert</span>
       </div>
 
       {actionError && (

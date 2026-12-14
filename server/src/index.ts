@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,9 @@ import { closeRealtime, initRealtime } from './realtime/io.js';
 import { startSweeper, stopSweeper } from './sla/sweeper.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const webDist = process.env.WEB_DIST ?? path.resolve(here, '../../web/dist');
+// here is server/src in development and server/dist/src when compiled.
+const webDist = process.env.WEB_DIST
+  ?? [path.resolve(here, '../../web/dist'), path.resolve(here, '../../../web/dist')].find((p) => existsSync(p));
 
 async function main() {
   await prisma.$connect();

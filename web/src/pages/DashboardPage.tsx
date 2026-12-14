@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertOctagon, ArrowDown, ArrowRight, ArrowUp, Clock, Flame, MoreVertical, ShieldCheck, Siren, Zap,
+  AlertOctagon, ArrowDown, ArrowRight, ArrowUp, ChevronRight, Clock, Flame, ShieldCheck, Siren, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -199,17 +199,18 @@ export function DashboardPage() {
               const over = (clock.remainingMs ?? 0) < 0;
               return (
                 <li key={i.id}>
-                  <span className={`task-check st-${i.status}`} title={STATUS_LABEL[i.status]} />
-                  <span className="task-dot" style={{ background: `var(--${i.severity.toLowerCase()})` }} />
-                  <div className="task-text">
-                    <Link to={`/board?q=${i.key}`}>{i.title}</Link>
-                    <small>
-                      {i.client.name} · <span className={`text-${clock.state}`}>
-                        {which} {over ? `${formatDuration(-(clock.remainingMs ?? 0))} over` : `in ${formatDuration(clock.remainingMs ?? 0)}`}
-                      </span>
-                    </small>
-                  </div>
-                  <span className={`prio prio-${i.severity}`}>{SEVERITY_NAME[i.severity]}</span>
+                  <Link to={`/incidents/${i.id}`} className="task-link" title={`${i.key} · ${i.client.name} · ${i.title}`}>
+                    <span className={`task-clock text-${clock.state}`} aria-hidden="true"><Clock /></span>
+                    <div className="task-text">
+                      <strong>{i.title}</strong>
+                      <small>
+                        {i.key} · <span className={`text-${clock.state}`}>
+                          {which} {over ? `overdue ${formatDuration(-(clock.remainingMs ?? 0))}` : `due in ${formatDuration(clock.remainingMs ?? 0)}`}
+                        </span>
+                      </small>
+                    </div>
+                    <span className={`prio prio-${i.severity}`}>{SEVERITY_NAME[i.severity]}</span>
+                  </Link>
                 </li>
               );
             })}
@@ -227,7 +228,7 @@ export function DashboardPage() {
             <table className="table">
               <colgroup><col /><col className="c-status" /><col className="c-sla" /><col className="c-owner" /><col className="c-due" /><col className="c-act" /></colgroup>
               <thead>
-                <tr><th>Incident</th><th>Status</th><th>Resolve SLA</th><th>Owner</th><th>Due</th><th aria-label="Actions" /></tr>
+                <tr><th>Incident</th><th>Status</th><th>Time to resolve</th><th>Owner</th><th>Resolve by</th><th aria-label="Open" /></tr>
               </thead>
               <tbody>
                 {recent.map((i) => {
@@ -238,19 +239,21 @@ export function DashboardPage() {
                       <td>
                         <div className="cell-main">
                           <span className={`cell-icon sevbg-${i.severity}`}><SeverityIcon severity={i.severity} showLabel={false} /></span>
-                          <div><strong>{i.title}</strong><small>{i.key} · {i.client.name}</small></div>
+                          <div><Link to={`/incidents/${i.id}`} className="row-link"><strong>{i.title}</strong></Link><small>{i.key} · {i.client.name}</small></div>
                         </div>
                       </td>
                       <td><span className={`status status-${i.status}`}>{STATUS_LABEL[i.status]}</span></td>
                       <td>
                         <div className="cell-progress">
-                          <span>{c.remainingMs === null ? (c.state === 'MET' ? 'Met' : 'Missed') : `${pct}%`}</span>
+                          <span className={`text-${c.state}`} title={`${pct}% of the allowed time used`}>
+                            {c.remainingMs === null ? (c.state === 'MET' ? 'Met' : 'Missed') : c.remainingMs < 0 ? `${formatDuration(-c.remainingMs)} over` : `${formatDuration(c.remainingMs)} left`}
+                          </span>
                           <div className="sla-track"><div className={`sla-fill fill-${c.state}`} style={{ width: `${pct}%` }} /></div>
                         </div>
                       </td>
-                      <td><Avatar user={i.owner} size="sm" /></td>
-                      <td className="cell-date">{new Date(i.resolveDueAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</td>
-                      <td><Link to={`/board?q=${i.key}`} className="icon-btn" aria-label={`Open ${i.key} on the board`}><MoreVertical /></Link></td>
+                      <td>{i.owner ? <span className="owner-cell"><Avatar user={i.owner} size="sm" /><span>{i.owner.name.split(' ')[0]}</span></span> : <span className="muted">Unassigned</span>}</td>
+                      <td className="cell-date">{new Date(i.resolveDueAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td><Link to={`/incidents/${i.id}`} className="icon-btn" aria-label={`Open ${i.key}`} title="Open incident"><ChevronRight /></Link></td>
                     </tr>
                   );
                 })}

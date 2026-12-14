@@ -3,6 +3,7 @@ import { prisma } from '../db.js';
 import { HttpError, notFound } from '../http/errors.js';
 import { logger } from '../logger.js';
 import { emitTo } from '../realtime/io.js';
+import { notify } from '../notifications/service.js';
 import { computeDueDates, slaStatus } from '../sla/sla.js';
 import type { CreateIncidentInput } from './schemas.js';
 
@@ -123,6 +124,14 @@ export async function createIncident(
   logger.info({ incidentId: incident.id, number: incident.number, source, severity: incident.severity }, 'Incident created');
   const dto = await loadDto(incident.id);
   broadcastIncident('incident:created', dto);
+  if (owner && owner.id !== actor?.id) {
+    await notify({
+      userIds: [owner.id],
+      incident: dto,
+      type: 'ASSIGNED',
+      message: ` assigned new incident ${dto.key} (${dto.severity}, ${dto.client.name}) to you: ${dto.title}`,
+    });
+  }
   return dto;
 }
 

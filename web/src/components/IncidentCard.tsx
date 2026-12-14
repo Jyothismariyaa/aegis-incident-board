@@ -1,4 +1,5 @@
-﻿import { Check, Radio, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, Radio, X } from 'lucide-react';
 import type { Incident, IncidentStatus } from '../lib/types';
 import { STATUSES, STATUS_LABEL } from '../lib/types';
 import { incidentClocks } from '../lib/sla';
@@ -57,7 +58,7 @@ export function IncidentCard({ incident, now, warnPercent, flash, busy, onStatus
     return (
       <article className={cls} data-testid={`card-${incident.key}`}>
         {top}
-        <span className="card-title">{incident.title}</span>
+        <Link to={`/incidents/${incident.id}`} className="card-title">{incident.title}</Link>
         <div className="card-foot">
           {met(clocks.ack.state === 'MET', 'Ack')}
           {met(clocks.resolve.state === 'MET', 'Resolve')}
@@ -72,7 +73,7 @@ export function IncidentCard({ incident, now, warnPercent, flash, busy, onStatus
   return (
     <article className={cls} data-testid={`card-${incident.key}`}>
       {top}
-      <span className="card-title">{incident.title}</span>
+      <Link to={`/incidents/${incident.id}`} className="card-title">{incident.title}</Link>
       <div className="card-meta">
         <span>{incident.client.name}</span>
         {firstSystem && (

@@ -31,3 +31,25 @@ export const listQuerySchema = z.object({
 });
 
 export const statusChangeSchema = z.object({ status: statusSchema });
+
+export const assignSchema = z.object({ ownerId: z.string().min(1).nullable() });
+
+const longText = (label: string) => z.string().trim().max(10_000, `${label} must be at most 10,000 characters`);
+
+/** Every field is optional: send only what changed. */
+export const updateIncidentSchema = z
+  .object({
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(200, 'Title must be at most 200 characters'),
+    description: longText('Description'),
+    severity: severitySchema,
+    affectedSystems: z.array(z.string().trim().min(1).max(100)).max(20, 'List at most 20 affected systems').transform((l) => [...new Set(l)]),
+    summary: longText('Summary'),
+    rootCause: longText('Root cause'),
+    lessonsLearned: longText('Lessons learned'),
+  })
+  .partial();
+export type UpdateIncidentInput = z.infer<typeof updateIncidentSchema>;
+
+export const noteSchema = z.object({
+  body: z.string().trim().min(1, 'Write something before adding the note').max(5000, 'A note can be at most 5,000 characters'),
+});

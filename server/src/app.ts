@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { config } from './config.js';
 import { pinoHttp } from 'pino-http';
 import { logger } from './logger.js';
 import { apiNotFound, errorHandler } from './http/errors.js';
@@ -22,6 +23,9 @@ export function createApp(options: { webDist?: string } = {}) {
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
 
+  // Only ask browsers to force https when the app is really served over https. Otherwise opening it
+  // as http://<computer-ip>:8080 would make the browser fetch scripts over https and the page would break.
+  const servedOverHttps = config.APP_URL.startsWith('https://');
   app.use(
     helmet({
       contentSecurityPolicy: {
@@ -30,8 +34,10 @@ export function createApp(options: { webDist?: string } = {}) {
           connectSrc: ["'self'", 'ws:', 'wss:'],
           imgSrc: ["'self'", 'data:', 'blob:'],
           styleSrc: ["'self'", "'unsafe-inline'"],
+          upgradeInsecureRequests: servedOverHttps ? [] : null,
         },
       },
+      strictTransportSecurity: servedOverHttps,
     }),
   );
   app.use(

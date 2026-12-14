@@ -2,7 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import { parseCookie } from 'cookie';
 import { Server, type Socket } from 'socket.io';
 import { logger } from '../logger.js';
-import { SESSION_COOKIE, verifySession, type SessionUser } from '../auth/session.js';
+import { SESSION_COOKIE, readSession, type SessionUser } from '../auth/session.js';
 import { PresenceTracker } from './presence.js';
 
 /**
@@ -25,10 +25,14 @@ export function initRealtime(httpServer: HttpServer): Server {
   // Only signed-in users may connect: the login cookie is checked on the handshake.
   io.use((socket, next) => {
     const cookies = parseCookie(socket.handshake.headers.cookie ?? '');
-    const user = verifySession(cookies[SESSION_COOKIE]);
-    if (!user) return next(new Error('unauthorized'));
-    socket.data.user = user;
-    next();
+    readSession(cookies[SESSION_COOKIE])
+      .then((session) => {
+        if (!session) return next(new Error('unauthorized'));
+        socket.data.user = session.user;
+        socket.data.sessionId = session.sessionId;
+        next();
+      })
+      .catch(() => next(new Error('unavailable')));
   });
 
   io.on('connection', (socket: Socket) => {
@@ -75,4 +79,12 @@ export function connectedSocketCount(): number {
 export async function closeRealtime() {
   await io?.close();
   io = null;
+}
+
+/** Closes the live connections that belong to a signed-out session. */
+export function disconnectSession(sessionId: string): void {
+  if (!io) return;
+  for (const socket of io.sockets.sockets.values()) {
+    if (socket.data.sessionId === sessionId) socket.disconnect(true);
+  }
 }

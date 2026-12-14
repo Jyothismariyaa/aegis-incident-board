@@ -6,7 +6,8 @@ import { prisma } from '../db.js';
 import { HttpError } from '../http/errors.js';
 import { logger } from '../logger.js';
 import { currentUser, requireAuth } from './middleware.js';
-import { SESSION_COOKIE, sessionCookieOptions, signSession } from './session.js';
+import { disconnectSession } from '../realtime/io.js';
+import { SESSION_COOKIE, revokeSession, sessionCookieOptions, signSession, verifySession } from './session.js';
 
 export const authRouter = Router();
 
@@ -38,7 +39,14 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   res.json({ user: session });
 });
 
-authRouter.post('/logout', (_req, res) => {
+// Signing out revokes this session on the server, so a copied cookie stops working too.
+authRouter.post('/logout', async (req, res) => {
+  const session = verifySession(req.cookies?.[SESSION_COOKIE]);
+  if (session) {
+    await revokeSession(session);
+    disconnectSession(session.sessionId);
+    logger.info({ userId: session.user.id }, 'User signed out');
+  }
   res.clearCookie(SESSION_COOKIE, { path: '/' });
   res.status(204).end();
 });

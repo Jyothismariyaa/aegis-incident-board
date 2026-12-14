@@ -178,3 +178,12 @@ model WebhookToken {
   lastUsedAt DateTime?
   revokedAt  DateTime?
 }
+
+/** Sessions that were signed out before they expired. Rows are removed once the session would have expired anyway. */
+model RevokedSession {
+  id        String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}

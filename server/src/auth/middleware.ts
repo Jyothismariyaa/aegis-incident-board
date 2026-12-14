@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { Role } from '@prisma/client';
 import { HttpError } from '../http/errors.js';
-import { SESSION_COOKIE, verifySession, type SessionUser } from './session.js';
+import { SESSION_COOKIE, readSession, type SessionUser } from './session.js';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -12,12 +12,16 @@ declare global {
   }
 }
 
-/** Rejects requests without a valid login session (401). */
-export const requireAuth: RequestHandler = (req, _res, next) => {
-  const user = verifySession(req.cookies?.[SESSION_COOKIE]);
-  if (!user) return next(new HttpError(401, 'Please sign in'));
-  req.user = user;
-  next();
+/** Rejects requests without a valid login session (401), including sessions that were signed out. */
+export const requireAuth: RequestHandler = async (req, _res, next) => {
+  try {
+    const session = await readSession(req.cookies?.[SESSION_COOKIE]);
+    if (!session) return next(new HttpError(401, 'Please sign in'));
+    req.user = session.user;
+    next();
+  } catch (err) {
+    next(err);
+  }
 };
 
 /** Rejects signed-in users whose role is not in the list (403). */

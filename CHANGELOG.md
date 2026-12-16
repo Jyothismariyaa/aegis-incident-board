@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Live-update tests over a real WebSocket: refused without a valid login, changes reach only the board or incident viewers, notifications reach only their owner, who-is-viewing list, sign-out closes the connection (68 tests in total).
+
+### Changed
+- The test inbox ports can be changed with `MAIL_UI_PORT` and `MAIL_SMTP_PORT`, so a second copy can run beside the first.
+- README: realistic first-build time, a note that `npm run alerts:fire` needs `npm install`, and the new settings.
+
 ## 0.3.0: incident workspace, reports and metrics
 
 ### Added

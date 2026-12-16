@@ -41,7 +41,7 @@ copy .env.example .env
 docker compose --profile app up -d --build
 ```
 
-Open http://localhost:8080. The first start builds the image, applies the database migrations and loads demo data. This takes a few minutes.
+Open http://localhost:8080. The first start builds the image, applies the database migrations and loads demo data. On a typical laptop this takes 5 to 10 minutes; later starts take seconds.
 
 The test email inbox is at http://localhost:8025.
 
@@ -75,7 +75,7 @@ Every demo account uses the password `Demo@1234`. These exist only in your local
 
 1. Sign in as **lead@demo.local** and open the **Incident board**.
 2. Open a second browser window as **asha@demo.local**. Change an incident's status in one window and watch the other update.
-3. Run `npm run alerts:fire`. New incidents from "monitoring" appear on the board. One repeated alert is ignored and one bad token is refused.
+3. Run `npm run alerts:fire` (needs `npm install` first; with Docker only, use the `curl.exe` example below instead). New incidents from "monitoring" appear on the board. One repeated alert is ignored and one bad token is refused.
 4. Click a card. Assign an owner, add a note, attach a file. Each action appears in the timeline.
 5. Open the bell. Assignments and SLA warnings show up there and in http://localhost:8025.
 6. Resolve the incident, fill in the post-incident review, then click **Post-incident report** and **Print or save as PDF**.
@@ -106,6 +106,7 @@ All settings live in `.env`. `.env.example` lists every setting with comments. T
 | `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | Outgoing email (Mailpit by default) |
 | `SLA_SWEEP_SECONDS` | How often the SLA checker runs (default 15) |
 | `UPLOAD_DIR` | Where attachments are stored (default `./uploads`) |
+| `MAIL_UI_PORT`, `MAIL_SMTP_PORT` | Ports for the test inbox on your computer (default 8025 and 1025) |
 | `SEED_DEMO_DATA` | Docker only. Set to `false` to skip demo data. |
 
 ## Tests
@@ -115,13 +116,14 @@ npm test
 npm run typecheck
 ```
 
-The 56 tests cover:
+The 68 tests cover:
 
 - SLA rules: deadlines, warnings, breaches, stopped clocks, severity changes
 - The webhook: token checks, validation, unknown clients, duplicates
 - Incident changes: who may assign whom, who may change severity, what goes into the timeline
 - Sign-in and sign-out: a copied cookie stops working after sign-out
 - Metrics maths and notification delivery, including when the mail server is down
+- Live updates over a real WebSocket: only signed-in users connect, each change reaches only the people watching it, the who-is-viewing list, and sign-out cutting the connection
 
 ## Project layout
 
@@ -136,7 +138,7 @@ docs/     Project plan and requirements checklist
 | Problem | Fix |
 | --- | --- |
 | `Can't reach database server` | Run `docker compose up -d` and wait until `docker compose ps` shows the database as healthy. |
-| Port 5433, 8080 or 5180 is in use | Change `DB_PORT` or `APP_PORT` in `.env`, or stop the other program. |
+| Port 5433, 8080, 8025 or 1025 is in use | Change `DB_PORT`, `APP_PORT`, `MAIL_UI_PORT` or `MAIL_SMTP_PORT` in `.env`, or stop the other program. |
 | The board says "Reconnecting…" | The API is not running. Check the terminal running `npm run dev`. |
 | No emails arrive | Open http://localhost:8025 and check **System status** for the email row. |
 | `alerts:fire` returns 401 | `SEED_WEBHOOK_TOKEN` in `.env` must match the token loaded by `npm run db:seed`. |

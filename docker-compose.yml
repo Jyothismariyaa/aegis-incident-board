@@ -1,4 +1,4 @@
-﻿name: incidentboard
+name: incidentboard
 
 services:
   db:
@@ -22,8 +22,8 @@ services:
     image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "8025:8025"   # web inbox
-      - "1025:1025"   # SMTP
+      - "${MAIL_UI_PORT:-8025}:8025"   # web inbox
+      - "${MAIL_SMTP_PORT:-1025}:1025"   # SMTP
 
   app:
     build: .

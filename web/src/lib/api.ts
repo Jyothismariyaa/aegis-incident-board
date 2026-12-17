@@ -33,9 +33,20 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const details = Array.isArray(data.details) ? (data.details as FieldError[]) : [];
-    throw new ApiError(res.status, data.error ?? `Request failed (${res.status})`, details);
+    throw new ApiError(res.status, data.error ?? fallbackMessage(res.status), details);
   }
   return data as T;
+}
+
+/** Used when the server sent no message of its own, for example when a proxy answers instead. */
+function fallbackMessage(status: number): string {
+  if (status === 502 || status === 503 || status === 504) {
+    return 'The Aegis server is not responding. It may be starting or stopped; try again in a moment.';
+  }
+  if (status === 413) return 'That file is too large.';
+  if (status === 429) return 'Too many attempts. Wait a minute and try again.';
+  if (status >= 500) return 'Something went wrong on the server. Try again; if it keeps happening, check System status.';
+  return `The request was refused (error ${status}).`;
 }
 
 export const api = {

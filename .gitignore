@@ -6,3 +6,4 @@ uploads/
 release/
 coverage/
 .DS_Store
+.claude/

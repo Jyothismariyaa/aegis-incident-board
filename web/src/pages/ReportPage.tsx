@@ -26,7 +26,7 @@ function generatedSummary(i: Incident, events: IncidentEvent[]): string {
   else parts.push(`It is still ${STATUS_LABEL[i.status].toLowerCase()}.`);
   const notes = events.filter((e) => e.type === 'NOTE').length;
   const files = events.filter((e) => e.type === 'ATTACHMENT').length;
-  parts.push(`The timeline has ${events.length} entries, including ${notes} note${notes === 1 ? '' : 's'} and ${files} attachment${files === 1 ? '' : 's'}.`);
+  parts.push(`The timeline has ${events.length} ${events.length === 1 ? 'entry' : 'entries'}, including ${notes} note${notes === 1 ? '' : 's'} and ${files} attachment${files === 1 ? '' : 's'}.`);
   return parts.join(' ');
 }
 

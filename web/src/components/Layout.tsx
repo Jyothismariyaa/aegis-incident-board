@@ -114,7 +114,11 @@ export function Layout() {
         <div className="live-card">
           <span className={`live-icon conn-${conn}`}><Radio /></span>
           <strong>{CONN_LABEL[conn]}</strong>
-          <p>{viewers.length} {viewers.length === 1 ? 'person' : 'people'} online. Changes reach every screen within a second.</p>
+          <p>
+            {conn === 'connected'
+              ? `${viewers.length} ${viewers.length === 1 ? 'person' : 'people'} online. Changes reach every screen within a second.`
+              : 'Cannot reach the server right now. The page catches up by itself when the connection is back.'}
+          </p>
           <div className="avatars">{viewers.slice(0, 5).map((v) => <Avatar key={v.id} user={v} size="sm" />)}</div>
           <button className="btn btn-light btn-block" onClick={() => void declare()}>
             Declare incident <ArrowRight />

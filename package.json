@@ -1,6 +1,6 @@
 {
   "name": "incidentboard",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Real-time incident management board with SLA timers and post-incident reports",
   "workspaces": [
@@ -17,7 +17,8 @@
     "db:seed": "npm run db:seed --workspace server",
     "db:reset": "npm run db:reset --workspace server",
     "alerts:fire": "npm run alerts:fire --workspace server --",
-    "typecheck": "npm run typecheck --workspace server && npm run typecheck --workspace web"
+    "typecheck": "npm run typecheck --workspace server && npm run typecheck --workspace web",
+    "release": "node scripts/release.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -24,6 +24,7 @@ export function describeEvent(e: IncidentEvent): string {
       return `Changed the status from ${status(d.from)} to ${status(d.to)}`;
     case 'ASSIGNED':
       if (d.to && d.from) return `Reassigned from ${d.from.name} to ${d.to.name}`;
+      if (d.to && e.actor && d.to.id === e.actor.id) return 'Took ownership of the incident';
       if (d.to) return `Assigned the incident to ${d.to.name}`;
       return `Removed the owner${d.from ? ` (${d.from.name})` : ''}`;
     case 'SEVERITY_CHANGED':

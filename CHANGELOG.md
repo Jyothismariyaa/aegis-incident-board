@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0: first release
+
+Tested end to end with a practice incident in two browsers: alert in, take ownership, acknowledge, notes, mitigate, review, resolve, report. Also tested a server restart while the board was open.
 
 ### Added
 - Live-update tests over a real WebSocket: refused without a valid login, changes reach only the board or incident viewers, notifications reach only their owner, who-is-viewing list, sign-out closes the connection (68 tests in total).
@@ -8,6 +10,10 @@
 ### Changed
 - The test inbox ports can be changed with `MAIL_UI_PORT` and `MAIL_SMTP_PORT`, so a second copy can run beside the first.
 - README: realistic first-build time, a note that `npm run alerts:fire` needs `npm install`, and the new settings.
+- When the live connection drops, the sidebar says the server cannot be reached and that the page catches up by itself, instead of still saying changes arrive within a second.
+- Clear messages when the server sends no error text of its own, for example "The Aegis server is not responding" instead of "Request failed (502)".
+- The timeline says "Took ownership of the incident" when someone assigns themselves, and "1 entry" instead of "1 entries".
+- `npm run release` builds the versioned release zip from the current commit.
 
 ## 0.3.0: incident workspace, reports and metrics
 
@@ -21,7 +27,6 @@
 - Calendar legend, and clicking a day lists its incidents. Board colour legend.
 - Dockerfile and a `docker compose --profile app` service that runs the whole app.
 - README and this changelog.
-
 - Tests for assigning, editing, notes, sign-in and sign-out, metrics and notifications (56 tests in total).
 
 ### Changed

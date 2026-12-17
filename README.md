@@ -125,12 +125,21 @@ The 68 tests cover:
 - Metrics maths and notification delivery, including when the mail server is down
 - Live updates over a real WebSocket: only signed-in users connect, each change reaches only the people watching it, the who-is-viewing list, and sign-out cutting the connection
 
+## Building the release zip
+
+```powershell
+npm run release
+```
+
+This writes `release/aegis-incident-board-<version>.zip` with the committed source, README, CHANGELOG and Docker files. It refuses to run with uncommitted changes, so the zip always matches a commit. `.env`, `node_modules` and uploads are never included.
+
 ## Project layout
 
 ```
 server/   Express API, Socket.IO, Prisma schema and migrations, SLA checker, tests
 web/      React app (Vite)
 docs/     Project plan and requirements checklist
+scripts/  Release zip builder
 ```
 
 ## Troubleshooting

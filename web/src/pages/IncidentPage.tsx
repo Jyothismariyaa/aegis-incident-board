@@ -288,7 +288,7 @@ export function IncidentPage() {
           <section className="panel pad">
             <div className="panel-head">
               <div><h2>Timeline</h2><p>Every change, note and file, with who did it and when. Updates live.</p></div>
-              <span className="panel-note">{events.length} entries</span>
+              <span className="panel-note">{events.length} {events.length === 1 ? 'entry' : 'entries'}</span>
             </div>
 
             <ol className="timeline">
